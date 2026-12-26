@@ -85,11 +85,12 @@ Every item below is already anchored in [`panoramic.catalog.v1.json`](panoramic.
 ## 5. Fast Verification Commands (Re-Run Before Editing)
 
 ```bash
+panoramic audit -root .
 panoramic log-project -profile rails -in ../ccs-2025-12/log/development.log \
   -out docs/observability/oracle-2025-12-baseline.events.jsonl \
   -service ccs -namespace chicago-code-camp -env oracle-2025-12 -revision cb5d6d3 \
   -cohort control -journey oracle-session-2026-11-19 -map docs/observability/log-workflow-map.json
 panoramic verify catalog -file docs/observability/panoramic.catalog.v1.json -root .
-panoramic diff -catalog docs/observability/panoramic.catalog.v1.json -events docs/observability/oracle-2025-12-baseline.events.jsonl
+panoramic diff -catalog docs/observability/panoramic.catalog.v1.json -events docs/observability/oracle-2025-12-baseline.events.jsonl -compare control:operational
 d2 --layout=elk --theme=200 --pad=24 docs/diagrams/ccs-recovery-map.d2 docs/diagrams/svg/ccs-recovery-map.svg
 ```
