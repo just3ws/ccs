@@ -85,8 +85,12 @@
         "workflow/submission-review-and-promotion",
         "workflow/speaker-rsvp-and-public-showcase",
         "workflow/schedule-publication",
+        "workflow/public-sponsors-directory",
+        "workflow/admin-backoffice",
+        "workflow/user-authentication",
         "workflow/cms-catchall-content",
-        "gate/cancan-role-boundary"
+        "gate/cancan-role-boundary",
+        "gate/feature-flag-switch"
       ],
       "narrative": {
         "narrative_id": "narrative/ccs-lifecycle",
@@ -159,7 +163,7 @@
         "narrative_id": "narrative/ccs-cfp-submission",
         "stated_purpose": "Let aspiring speakers submit talk proposals without registering beforehand by finding or auto-provisioning a speaker User account inline.",
         "promise": "POST /submissions binds or creates a speaker account, saves the VERSION_TAG-scoped Submission, and notifies the submitter.",
-        "consequence_if_broken": "Narrative tension: broken_promise / silent_drift: SubmissionsController#create calls user.skip_confirmation!, leaves Devise::Mailer commented out, and flashes the generated temporary password directly to the browser.",
+        "consequence_if_broken": "Narrative tension: broken_promise / silent_drift: SubmissionsController#create calls user.skip_confirmation!, leaves Devise::Mailer commented out, and flashes the generated temporary password directly to the browser. Oracle runtime execution also proved GET /submissions crashes HTTP 500 for anonymous visitors at app/views/submissions/index.html.haml:4 (Called id for nil on current_user.id).",
         "assumptions": [
           "Cucumber features/submissions.feature explicitly tests temporary password flash output and multi-session reuse for existing emails."
         ],
@@ -180,6 +184,12 @@
           "path": "app/models/submission.rb",
           "start_line": 1,
           "end_line": 47
+        },
+        {
+          "repo": "just3ws/ccs",
+          "path": "app/views/submissions/index.html.haml",
+          "start_line": 1,
+          "end_line": 13
         },
         {
           "repo": "just3ws/ccs",
@@ -279,7 +289,7 @@
         "narrative_id": "narrative/ccs-schedule-publication",
         "stated_purpose": "Publish the assigned Room x TimeSlot x Sesja schedule matrix in standard HTML, printable day-of-camp layout (?printable), and Atom syndication formats.",
         "promise": "Schedule#assigned groups assigned sessions by time slot with cross-table MAX(updated_at) cache freshness and expire_page invalidation on admin edits.",
-        "consequence_if_broken": "Database union SQL in Schedule.last_updated_at fails if time_slots, rooms, schedules, or sesjas schemas drift across DB adapters.",
+        "consequence_if_broken": "Database union SQL in Schedule.last_updated_at fails if time_slots, rooms, schedules, or sesjas schemas drift, and oracle execution proved GET /schedules?printable=true crashes HTTP 500 on sparse/empty schedules because app/views/schedules/printable.html.haml:1 chains flatten!.compact!.uniq!.sort! where Ruby bang methods return nil.",
         "dialogue_prompt": "Replace raw union SQL DateTime.parse cleanly under characterization tests when upgrading ActiveRecord."
       },
       "sources": [
@@ -294,6 +304,12 @@
           "path": "app/models/schedule.rb",
           "start_line": 1,
           "end_line": 47
+        },
+        {
+          "repo": "just3ws/ccs",
+          "path": "app/views/schedules/printable.html.haml",
+          "start_line": 1,
+          "end_line": 39
         },
         {
           "repo": "just3ws/ccs",
@@ -347,7 +363,7 @@
       "narrative": {
         "narrative_id": "narrative/ccs-cms-catchall",
         "stated_purpose": "Serve arbitrary organizer markdown/HTML pages at top-level URLs (/:path) while letting admins seamlessly create missing slugs.",
-        "promise": "Known permalink renders content; unknown permalink sends admin users to new_content_path and visitors to root_url with notice.",
+        "promise": "Known permalink renders content; unknown permalink sends admin users to new_content_path and visitors to root_url with notice. Oracle execution showed all 4 recorded ContentsController#show requests redirecting 302 due to unmatched paths falling through /:path.",
         "consequence_if_broken": "Because match '/:path' sits just above root in config/routes.rb, any mistyped route silently enters ContentsController#show before 404 handling.",
         "acceptable_interrupts": [
           "held: authenticated admin redirected to new content authoring form for unknown permalink",
@@ -417,6 +433,140 @@
           "path": "features/administration.feature",
           "start_line": 1,
           "end_line": 10
+        }
+      ]
+    },
+    {
+      "id": "workflow/admin-backoffice",
+      "type": "workflow_contract",
+      "name": "ActiveAdmin Operator Console & AdminUser Auth Scope",
+      "domain_id": "domain/ccs-conference-ops",
+      "lifecycle": "candidate",
+      "parent_asset_id": "workflow/chicago-code-camp-lifecycle",
+      "narrative": {
+        "narrative_id": "narrative/ccs-admin-backoffice",
+        "stated_purpose": "Provide conference organizers an ActiveAdmin backoffice under /admin isolated onto the AdminUser Devise model to manage users, sponsors, schedules, sessions, submissions, and feature flags.",
+        "promise": "Unauthenticated requests fail 401; signed-in AdminUsers inspect dashboards and export submission CSVs across 7 ActiveAdmin resource consoles.",
+        "consequence_if_broken": "Because Graphify emits zero AST symbols for ActiveAdmin DSL files and admin routes live behind AdminUser rather than User, static analysis misses how organizers actually operated the camp when SubmissionsController#accept/#reject were unfinished.",
+        "dialogue_prompt": "Compare ActiveAdmin resource mutations against public controller page-cache expiration so schedule and sponsor updates flush static caches."
+      },
+      "sources": [
+        {
+          "repo": "just3ws/ccs",
+          "path": "config/routes.rb",
+          "start_line": 7,
+          "end_line": 9
+        },
+        {
+          "repo": "just3ws/ccs",
+          "path": "app/models/admin_user.rb",
+          "start_line": 1,
+          "end_line": 29
+        },
+        {
+          "repo": "just3ws/ccs",
+          "path": "app/admin/dashboards.rb",
+          "start_line": 1,
+          "end_line": 44
+        },
+        {
+          "repo": "just3ws/ccs",
+          "path": "app/admin/submissions.rb",
+          "start_line": 1,
+          "end_line": 33
+        }
+      ]
+    },
+    {
+      "id": "workflow/public-sponsors-directory",
+      "type": "workflow_contract",
+      "name": "Public Sponsors Showcase & Level Directory",
+      "domain_id": "domain/ccs-public-cfp",
+      "lifecycle": "candidate",
+      "parent_asset_id": "workflow/chicago-code-camp-lifecycle",
+      "narrative": {
+        "narrative_id": "narrative/ccs-public-sponsors",
+        "stated_purpose": "Publish VERSION_TAG-scoped camp sponsors grouped by SponsorshipLevel on /sponsors with HTTP caching and S3 logo attachments.",
+        "promise": "GET /sponsors renders sponsorship levels cleanly and mutations expire cached HTML cleanly.",
+        "consequence_if_broken": "Sponsor model depends on active Paperclip S3 configuration (ENV/S3Settings) and caches_page invalidation; missing cache expiration serves outdated sponsor tiers.",
+        "dialogue_prompt": "Check Sponsor Paperclip S3 logo paths against ccs-2012-static and replace S3 assumptions during modernization."
+      },
+      "sources": [
+        {
+          "repo": "just3ws/ccs",
+          "path": "app/controllers/sponsors_controller.rb",
+          "start_line": 1,
+          "end_line": 90
+        },
+        {
+          "repo": "just3ws/ccs",
+          "path": "app/models/sponsor.rb",
+          "start_line": 1,
+          "end_line": 40
+        },
+        {
+          "repo": "just3ws/ccs",
+          "path": "config/routes.rb",
+          "start_line": 23,
+          "end_line": 25
+        }
+      ]
+    },
+    {
+      "id": "workflow/user-authentication",
+      "type": "workflow_contract",
+      "name": "Devise User Identity Surface (/d/users)",
+      "domain_id": "domain/ccs-public-cfp",
+      "lifecycle": "candidate",
+      "parent_asset_id": "workflow/chicago-code-camp-lifecycle",
+      "narrative": {
+        "narrative_id": "narrative/ccs-user-auth",
+        "stated_purpose": "Handle speaker and attendee sign-in, sign-up, password reset, and account confirmation routes via Devise mounted under path_prefix /d.",
+        "promise": "Public /d/users/* authentication forms issue session cookies or 401 failures cleanly without colliding with ActiveAdmin AdminUser sessions.",
+        "consequence_if_broken": "Oracle trace recorded speaker sign-in/reset/confirmation requests hitting /d/users/* while all historical authentication Cucumber tests are commented out in features/authentication.feature.",
+        "dialogue_prompt": "Re-enable characterization coverage for /d/users sign-in alongside ActiveAdmin /admin/login to guard dual Devise scopes."
+      },
+      "sources": [
+        {
+          "repo": "just3ws/ccs",
+          "path": "config/routes.rb",
+          "start_line": 3,
+          "end_line": 5
+        },
+        {
+          "repo": "just3ws/ccs",
+          "path": "config/initializers/devise.rb",
+          "start_line": 1,
+          "end_line": 35
+        },
+        {
+          "repo": "just3ws/ccs",
+          "path": "features/authentication.feature",
+          "start_line": 1,
+          "end_line": 15
+        }
+      ]
+    },
+    {
+      "id": "gate/feature-flag-switch",
+      "type": "decision_gate",
+      "name": "Database Feature-Flag Render Gate (Feature.ok?)",
+      "domain_id": "domain/ccs-conference-ops",
+      "lifecycle": "candidate",
+      "parent_asset_id": "workflow/chicago-code-camp-lifecycle",
+      "narrative": {
+        "narrative_id": "narrative/ccs-feature-flag-gate",
+        "stated_purpose": "Gate runtime UI surfaces (preregistrations form and image_logo header) via database rows queried by Feature.ok? during shared layout rendering.",
+        "promise": "Feature.ok? normalizes keys via format_name and toggles optional UI panels cleanly without redeploying.",
+        "consequence_if_broken": "Fired 86 times across 63 oracle HTTP requests (43 image_logo + 43 preregistrations), making it an invisible hot dependency in layouts; additionally, before_save :format_name at app/models/feature.rb:28-32 transforms name without assigning self.name = ...",
+        "dialogue_prompt": "Fix before_save :format_name assignment if preserving database feature flags, and account for per-request feature queries in caching/OTel plans."
+      },
+      "sources": [
+        {
+          "repo": "just3ws/ccs",
+          "path": "app/models/feature.rb",
+          "start_line": 1,
+          "end_line": 54
         }
       ]
     }

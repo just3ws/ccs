@@ -12,9 +12,11 @@ ingress: "Public & Admin Ingresses (config/routes.rb)" {
   style.stroke: "#486581"
 
   prereg_in: "POST /preregistrations\nWaitlist interest"
-  cfp_in: "POST /submissions\nTalk CFP proposal"
+  cfp_in: "POST /submissions | GET /submissions\nTalk CFP proposal & list"
   cms_in: "GET /:path catch-all\nCMS content lookup"
-  admin_in: "Admin / Committee\naccept/:id | reject/:id | /admin"
+  sponsors_in: "GET /sponsors\nPublic sponsor levels"
+  auth_in: "Devise (/d/users/* & /admin/login)\nDual User vs AdminUser auth"
+  admin_in: "ActiveAdmin /admin + Committee\naccept/:id | reject/:id | Admin::*"
 }
 
 auth_gate: "CanCan Role Gate\n(Ability: guest < attendee < speaker < admin)\nApplicationController rescues AccessDenied -> root" {
@@ -27,11 +29,22 @@ public_flows: "Public Intake & CMS Resolution" {
   style.stroke: "#2d8a7e"
 
   prereg: "Preregistration Loop\nstatus = NEW | CSV export\n(No mailer / thin specs)"
-  cfp: "Auto-Speaker + Submission\nfind_or_initialize_user_with\nWARN: skip_confirmation! + temp pw flash" {
+  cfp: "Auto-Speaker + Submission\nfind_or_initialize_user_with\nWARN: skip_confirmation! + temp pw flash\n500 IN ORACLE: GET /submissions anon nil.id" {
     style.fill: "#2c2214"
     style.stroke: "#e09f3e"
   }
-  cms: "ContentsController#show\nAdmin -> new slug form\nVisitor -> root_url alert"
+  sponsors: "Sponsors Directory (/sponsors)\n6 oracle requests OK\nPaperclip S3 + caches_page"
+  cms: "ContentsController#show\n4/4 oracle requests -> 302 root_url\nAdmin -> new slug form"
+}
+
+feature_gate: "Feature Flag Gate (Feature.ok?)\nFired 86x across 63 oracle requests\nimage_logo (43x) | preregistrations (43x)\nWARN: before_save :format_name bug" {
+  style.fill: "#1f2438"
+  style.stroke: "#7c98f5"
+}
+
+admin_ops: "ActiveAdmin Backoffice (/admin)\n10 oracle requests (AdminUser scope)\nDashboard, Submissions CSV, Sesjas,\nUsers, Schedules, Sponsors, Features" {
+  style.fill: "#172b28"
+  style.stroke: "#3da678"
 }
 
 promotion_seam: "Committee Review & Broken Promotion Seams (SubmissionsController)" {
@@ -56,7 +69,10 @@ ops_egress: "Confirmed Showcase & Day-of-Camp Publication (VERSION_TAG)" {
     style.fill: "#242416"
     style.stroke: "#d4a72c"
   }
-  schedule: "Schedule Matrix (/schedule)\nRoom x TimeSlot x Sesja\nHTML | ?printable | .atom\ncaches_page + expire_page"
+  schedule: "Schedule Matrix (/schedule)\nRoom x TimeSlot x Sesja | caches_page\n500 IN ORACLE: ?printable=true nil.compact!" {
+    style.fill: "#3b181c"
+    style.stroke: "#f07178"
+  }
 }
 
 dead_seam: "DEAD SEAM: Bulk CSV Speaker Import\nRoutes /imports & /import/proc/:id LIVE\nImportsController commented out\nImport Paperclip S3 commented, presence active" {
@@ -80,12 +96,18 @@ recovery_loop: "PVL Recovery Sequence" {
 ingress.prereg_in -> public_flows.prereg
 ingress.cfp_in -> auth_gate -> public_flows.cfp
 ingress.cms_in -> public_flows.cms
+ingress.sponsors_in -> public_flows.sponsors
+ingress.auth_in -> auth_gate
 ingress.admin_in -> auth_gate -> promotion_seam.accept_bug
 ingress.admin_in -> auth_gate -> promotion_seam.reject_bug
+ingress.admin_in -> admin_ops: "Live organizer path (10 oracle reqs)"
 ingress.admin_in -> dead_seam: "Dangling route -> dead controller" {
   style.stroke: "#c94a4a"
   style.stroke-dash: 4
 }
+
+public_flows.cms -> feature_gate: "86 layout lookups"
+ops_egress.schedule -> feature_gate: "printable logo check"
 
 public_flows.cfp -> promotion_seam.accept_bug: "Submission pending committee review"
 promotion_seam.accept_bug -> ops_egress.showcase: "Promotes to Sesja (missing back-link save)" {
