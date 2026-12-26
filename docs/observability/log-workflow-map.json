@@ -1,0 +1,11 @@
+{
+  "SesjasController": "speaker-rsvp-and-public-showcase",
+  "UsersController": "speaker-rsvp-and-public-showcase",
+  "SchedulesController": "schedule-publication",
+  "ContentsController": "cms-catchall-content",
+  "SubmissionsController": "talk-submission-and-auto-speaker",
+  "SponsorsController": "public-sponsors-directory",
+  "Admin::": "admin-backoffice",
+  "ActiveAdmin::Devise::": "admin-backoffice",
+  "Devise::": "user-authentication"
+}
