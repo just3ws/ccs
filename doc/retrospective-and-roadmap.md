@@ -70,7 +70,7 @@ flowchart TD
 
 ## 6. Recovered Panoramic View Map & Empirical POSIWID Diff
 
-Static Graphify AST extraction and route/DSL inspection formed an initial hypothesis catalog (`docs/observability/panoramic.catalog.v1.json`). Projecting the 63 HTTP requests recorded in `../ccs-2025-12/log/development.log` into [`docs/observability/oracle-2025-12-baseline.events.jsonl`](../docs/observability/oracle-2025-12-baseline.events.jsonl) (`212` `panoramic.event.v1` events) and running `panoramic diff` tested that hypothesis against what the system actually did:
+Full sensemaking handoff for resuming agents: [`docs/observability/panoramic-sensemaking-report.md`](../docs/observability/panoramic-sensemaking-report.md). Static Graphify AST extraction and route/DSL inspection formed an initial hypothesis catalog (`docs/observability/panoramic.catalog.v1.json`). Projecting the 63 HTTP requests recorded in `../ccs-2025-12/log/development.log` into [`docs/observability/oracle-2025-12-baseline.events.jsonl`](../docs/observability/oracle-2025-12-baseline.events.jsonl) (`212` `panoramic.event.v1` events) and running `panoramic diff` tested that hypothesis against what the system actually did:
 
 - **Four Live Shadow Paths Discovered (`panoramic diff` before catalog refinement):**
   1. **ActiveAdmin Backoffice (`workflow/admin-backoffice`):** Organizers operated the event via `ActiveAdmin` (`AdminUser` scope, `10` live requests across Dashboard, Features, Sesjas, Submissions, Users, Schedules, and Sponsors) while `SubmissionsController#accept`/`#reject` remained unfinished (`ruby-debug`, `raise TODO`).

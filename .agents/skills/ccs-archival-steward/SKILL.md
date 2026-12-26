@@ -10,9 +10,11 @@ Use this skill when inspecting `just3ws/ccs` history, running the 2012 Ruby 1.9.
 ## Non-Negotiable Anchors
 - `prod-2012-05` (`1b5f639`, May 15, 2012): Last known-good 2012 Chicago Code Camp production baseline.
 - `main`: Active GNU AGPL v3 branch starting from `1b5f639`.
-- `archive/master-2018` (`2438832`), `origin/2012-05`, `origin/2.0`, `origin/2025-12`: Historical branches—never rewrite or delete.
+- `archive/master-2018` (`2438832`), `origin/2012-05`, `origin/2.0`, `origin/2025-12`: Historical branches: never rewrite or delete.
 
 ## Standard Commands
+- Read PVL sensemaking handoff first: `docs/observability/panoramic-sensemaking-report.md`
+- Verify recovered catalog & diff: `panoramic verify catalog -file docs/observability/panoramic.catalog.v1.json -root .`
 - Inspect status: `script/ccs-archive status`
 - Boot 2012 oracle: `script/ccs-archive boot`
 - Stop 2012 oracle: `script/ccs-archive down`
