@@ -1,0 +1,99 @@
+direction: down
+
+title: "Chicago Code Camp (just3ws/ccs) - Recovered System Map & Broken Seams" {
+  near: top-center
+  shape: text
+  style.font-size: 20
+  style.bold: true
+}
+
+ingress: "Public & Admin Ingresses (config/routes.rb)" {
+  style.fill: "#16202a"
+  style.stroke: "#486581"
+
+  prereg_in: "POST /preregistrations\nWaitlist interest"
+  cfp_in: "POST /submissions\nTalk CFP proposal"
+  cms_in: "GET /:path catch-all\nCMS content lookup"
+  admin_in: "Admin / Committee\naccept/:id | reject/:id | /admin"
+}
+
+auth_gate: "CanCan Role Gate\n(Ability: guest < attendee < speaker < admin)\nApplicationController rescues AccessDenied -> root" {
+  style.fill: "#262134"
+  style.stroke: "#9d8cd4"
+}
+
+public_flows: "Public Intake & CMS Resolution" {
+  style.fill: "#142422"
+  style.stroke: "#2d8a7e"
+
+  prereg: "Preregistration Loop\nstatus = NEW | CSV export\n(No mailer / thin specs)"
+  cfp: "Auto-Speaker + Submission\nfind_or_initialize_user_with\nWARN: skip_confirmation! + temp pw flash" {
+    style.fill: "#2c2214"
+    style.stroke: "#e09f3e"
+  }
+  cms: "ContentsController#show\nAdmin -> new slug form\nVisitor -> root_url alert"
+}
+
+promotion_seam: "Committee Review & Broken Promotion Seams (SubmissionsController)" {
+  style.fill: "#2e1619"
+  style.stroke: "#d9534f"
+
+  accept_bug: "BROKEN SEAM: #accept\n1. Leftover require 'ruby-debug'; debugger\n2. Creates Sesja, omits submission.save!\n3. Acceptance mailer commented out" {
+    style.fill: "#3b181c"
+    style.stroke: "#f07178"
+  }
+  reject_bug: "BROKEN SEAM: #reject\nExecutes literal: raise TODO" {
+    style.fill: "#3b181c"
+    style.stroke: "#f07178"
+  }
+}
+
+ops_egress: "Confirmed Showcase & Day-of-Camp Publication (VERSION_TAG)" {
+  style.fill: "#16262e"
+  style.stroke: "#4ea8de"
+
+  showcase: "Sesja.displayable (rsvped_at set)\nPublic /, /sessions, /speakers\nWARN: User#displayable? empty stub\nWARN: Notifications hardcoded recipient" {
+    style.fill: "#242416"
+    style.stroke: "#d4a72c"
+  }
+  schedule: "Schedule Matrix (/schedule)\nRoom x TimeSlot x Sesja\nHTML | ?printable | .atom\ncaches_page + expire_page"
+}
+
+dead_seam: "DEAD SEAM: Bulk CSV Speaker Import\nRoutes /imports & /import/proc/:id LIVE\nImportsController commented out\nImport Paperclip S3 commented, presence active" {
+  style.fill: "#2a1b1b"
+  style.stroke: "#c94a4a"
+  style.stroke-dash: 4
+}
+
+recovery_loop: "PVL Recovery Sequence" {
+  style.fill: "#13231d"
+  style.stroke: "#3da678"
+
+  oracle: "1. Oracle Capture\nccs-2025-12 Docker\nHTTP + DB baselines"
+  char: "2. Characterization Tests\nPin live routes + flash\n+ CanCan matrix"
+  heal: "3. Fix Broken Seams\nDrop ruby-debug, save sesja_id,\nwire reject & CSV decision"
+  upgrade: "4. Stack Modernization\nRails 8 / Railway\nwith OTel boundary pairs"
+
+  oracle -> char -> heal -> upgrade
+}
+
+ingress.prereg_in -> public_flows.prereg
+ingress.cfp_in -> auth_gate -> public_flows.cfp
+ingress.cms_in -> public_flows.cms
+ingress.admin_in -> auth_gate -> promotion_seam.accept_bug
+ingress.admin_in -> auth_gate -> promotion_seam.reject_bug
+ingress.admin_in -> dead_seam: "Dangling route -> dead controller" {
+  style.stroke: "#c94a4a"
+  style.stroke-dash: 4
+}
+
+public_flows.cfp -> promotion_seam.accept_bug: "Submission pending committee review"
+promotion_seam.accept_bug -> ops_egress.showcase: "Promotes to Sesja (missing back-link save)" {
+  style.stroke: "#f07178"
+  style.stroke-dash: 4
+}
+ops_egress.showcase -> ops_egress.schedule: "Speaker RSVPs -> Room & TimeSlot assignment"
+
+promotion_seam -> recovery_loop: "Narrative tension & broken seams guide recovery order" {
+  style.stroke: "#3da678"
+}

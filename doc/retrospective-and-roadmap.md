@@ -65,3 +65,19 @@ flowchart TD
 3. **Modernize `main` into Code Camp Server (Rails 8 + Railway):**
    - Keep `../ccs-2025-12` as the runnable 2012 behavioral oracle.
    - Generate a fresh Rails 8 skeleton on current Ruby inside `main` (preserving 100% of git history), port the 19-table schema and 17 models, replace `activeadmin`/`formtastic`/`cancan`/`devise ~1`/`heroku_san`, and extract Chicago Code Camp-specific config into event settings.
+
+---
+
+## 6. Recovered Panoramic View Map (Static + Behavioral Spec Audit)
+
+Using Graphify AST analysis, declarative Rails route/DSL inspection, and behavioral spec recovery (`features/*.feature`), the embedded workflows and broken seams in `ccs` are anchored in [`docs/observability/panoramic.catalog.v1.json`](../docs/observability/panoramic.catalog.v1.json) and visualized in [`docs/diagrams/svg/ccs-recovery-map.svg`](../docs/diagrams/svg/ccs-recovery-map.svg) ([D2 source](../docs/diagrams/ccs-recovery-map.d2)):
+
+1. **Preregistration Interest Loop (`workflow/preregistration-interest`):** `POST /preregistrations` stores `NEW` leads and exposes CSV exports; minimal test coverage and no outbound confirmation mailer.
+2. **CFP Submission & Auto-Speaker Provisioning (`workflow/talk-submission-and-auto-speaker`):** `POST /submissions` auto-provisions `speaker` accounts, calls `user.skip_confirmation!`, leaves `Devise::Mailer.confirmation_instructions` commented out, and flashes the generated temporary password directly to the browser (pinned by `features/submissions.feature`).
+3. **Committee Review -> Sesja Promotion (`workflow/submission-review-and-promotion`, Broken Seams):** `SubmissionsController#accept` hits a leftover `require 'ruby-debug'; debugger; puts 'debugger'` call (line 24), persists `Sesja` without calling `submission.save!` after setting `submission.sesja_id`, leaves acceptance email unimplemented, and `#reject` runs `raise TODO`.
+4. **Speaker RSVP & Showcase (`workflow/speaker-rsvp-and-public-showcase`):** Public showcase filters by `Sesja.displayable` (`rsvped_at` set) and `VERSION_TAG`, while `User#displayable?` is an empty stub (`# TODO`) and `Notifications#speaker_reminder` hardcodes `:to => "mdh@just3ws.com"`.
+5. **Schedule Matrix Publication (`workflow/schedule-publication`):** Renders `Schedule.assigned` grouped by `TimeSlot` across HTML, `?printable`, and `.atom`, using cross-table `MAX(updated_at)` union SQL and `caches_page` / `expire_page`.
+6. **CSV Speaker Bulk Import (`workflow/speaker-csv-import`, Dead Seam):** `config/routes.rb` still exposes `resources :imports` and `/import/proc/:id` backed by an entirely commented-out `ImportsController` and an `Import` model whose Paperclip S3 attachment is commented out while presence validation remains active.
+7. **CMS Catch-All Pages (`workflow/cms-catchall-content`) & CanCan Gate (`gate/cancan-role-boundary`):** Catch-all `/:path` delegates unknown slugs to admin authoring or visitor `root_url` redirect; `Ability` separates `guest < attendee < speaker < admin`.
+
+**Recovery Order Before Rails 8 Rewrite:** Capture baseline HTTP/DB oracle transcripts from `../ccs-2025-12` -> lock live route, flash, and CanCan boundaries in characterization specs -> strip `ruby-debug`, persist `submission.sesja_id` transactionally, implement `#reject`, fix hardcoded mailers, and retire/rebuild `/imports` -> modernize onto Rails 8 + Railway with `panoramic.*` OTel boundary pairs.
